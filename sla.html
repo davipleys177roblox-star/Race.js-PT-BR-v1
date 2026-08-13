@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race.js</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050508; }
+        
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(5, 5, 10, 0.9); backdrop-filter: blur(12px); color: #fff; z-index: 100;
+        }
+        .hidden { display: none !important; }
+
+        .close-btn {
+            position: absolute; top: 20px; right: 25px; font-size: 28px; font-weight: bold;
+            color: #fff; cursor: pointer; transition: 0.2s; background: rgba(255,255,255,0.1);
+            width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        }
+        .close-btn:hover { background: #ff0055; }
+
+        h1 { font-size: 42px; font-weight: 900; margin-bottom: 5px; color: #fff; text-shadow: 0 0 20px rgba(255,0,85,0.6); }
+        h1 span { color: #ff0055; }
+        p { color: #aaa; margin-bottom: 15px; letter-spacing: 1px; }
+
+        .btn-group { display: flex; gap: 12px; margin-top: 15px; flex-wrap: wrap; justify-content: center; }
+        
+        .btn {
+            background: linear-gradient(45deg, #ff0055, #ff3300); border: none; color: white;
+            padding: 14px 28px; font-size: 15px; font-weight: bold; border-radius: 6px;
+            cursor: pointer; transition: 0.3s; text-transform: uppercase; letter-spacing: 1px;
+            box-shadow: 0 4px 20px rgba(255,0,85,0.4);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(255,0,85,0.7); }
+
+        .btn-sec { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); box-shadow: none; }
+        .btn-sec:hover { background: rgba(255,255,255,0.2); }
+
+        /* PAINEL DE SKINS */
+        .skin-panel { display: flex; flex-direction: column; gap: 15px; background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); width: 320px; }
+        .skin-field { display: flex; justify-content: space-between; align-items: center; }
+        select, input[type="color"] { background: #111; color: #fff; border: 1px solid #444; padding: 8px; border-radius: 6px; cursor: pointer; }
+
+        /* EDITOR PAINT 3D ADD-ONS */
+        .paint-container { display: flex; gap: 20px; background: rgba(0,0,0,0.8); padding: 20px; border-radius: 12px; align-items: center; }
+        #paintCanvas { border: 2px dashed #ff0055; background: #222; cursor: crosshair; }
+        .paint-tools { display: flex; flex-direction: column; gap: 10px; }
+
+        /* LOJA ADD-ONS */
+        .store-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; max-height: 300px; overflow-y: auto; width: 80%; padding: 10px; }
+        .store-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px; text-align: center; }
+        .store-item img { width: 100px; height: 100px; object-fit: contain; background: #111; border-radius: 6px; }
+
+        /* HUD */
+        #hud { position: absolute; top: 20px; left: 20px; right: 20px; display: flex; justify-content: space-between; pointer-events: none; z-index: 10; }
+        .hud-box { background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px); padding: 10px 20px; border-radius: 8px; border-left: 4px solid #ff0055; color: #fff; }
+        .hud-val { font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen" class="overlay">
+        <h1>Race<span>.js</span></h1>
+        <p>SIMULADOR & CUSTOMIZADOR</p>
+
+        <div class="btn-group">
+            <button class="btn" onclick="startGame()">INICIAR CORRIDA</button>
+            <button class="btn btn-sec" onclick="openScreen('skins-screen')">SKINS & MARCA</button>
+            <button class="btn btn-sec" onclick="openScreen('addons-screen')">CRIAR ADD-ON</button>
+            <button class="btn btn-sec" onclick="openStore()">LOJA COMUNIDADE</button>
+        </div>
+    </div>
+
+    <div id="skins-screen" class="overlay hidden">
+        <div class="close-btn" onclick="openScreen('menu-screen')">✕</div>
+        <h2>PERSONALIZAR CARRO</h2>
+        <div class="skin-panel">
+            <div class="skin-field">
+                <label>Cor da Lataria:</label>
+                <input type="color" id="carColorPicker" value="#b71c1c" onchange="updateCarSkin()">
+            </div>
+            <div class="skin-field">
+                <label>Marca:</label>
+                <select id="brandSelect">
+                    <option value="Apex Racing">Apex Racing</option>
+                    <option value="Velocity Motors">Velocity Motors</option>
+                    <option value="Titan Performance">Titan Performance</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div id="addons-screen" class="overlay hidden">
+        <div class="close-btn" onclick="openScreen('menu-screen')">✕</div>
+        <h2>CRIAR DECALQUE (PAINT 3D)</h2>
+        <div class="paint-container">
+            <canvas id="paintCanvas" width="200" height="200"></canvas>
+            <div class="paint-tools">
+                <label>Pincel:</label>
+                <input type="color" id="brushColor" value="#ff0055">
+                <button class="btn btn-sec" onclick="clearCanvas()">LIMPAR</button>
+                <button class="btn" onclick="saveAddon()">CONCLUIR & SALVAR</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="store-screen" class="overlay hidden">
+        <div class="close-btn" onclick="openScreen('menu-screen')">✕</div>
+        <h2>ADD-ONS DA COMUNIDADE</h2>
+        <div class="store-grid" id="storeGrid"></div>
+    </div>
+
+    <div id="pause-screen" class="overlay hidden">
+        <h1>JOGO PAUSADO</h1>
+        <div class="btn-group">
+            <button class="btn" onclick="togglePause()">CONTINUAR</button>
+            <button class="btn btn-sec" onclick="location.reload()">MENU PRINCIPAL</button>
+        </div>
+    </div>
+
+    <div id="gameover-screen" class="overlay hidden">
+        <h1 id="gameover-title">FIM DE CORRIDA</h1>
+        <p id="gameover-msg"></p>
+        <button class="btn" onclick="location.reload()">JOGAR NOVAMENTE</button>
+    </div>
+
+    <div id="hud">
+        <div class="hud-box">VIDAS <br><span id="hud-lives" class="hud-val" style="color: #ff0055;">❤❤❤</span></div>
+        <div class="hud-box">POSIÇÃO <br><span id="hud-pos" class="hud-val">1º</span></div>
+        <div class="hud-box">VELOCIDADE <br><span id="hud-speed" class="hud-val">0</span> <small>KM/H</small></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- GERENCIAMENTO DE TELAS ---
+        function openScreen(screenId) {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        // --- SISTEMA DE PAINT 3D PARA ADD-ONS ---
+        const canvas = document.getElementById('paintCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,200,200);
+
+        canvas.addEventListener('mousedown', () => isDrawing = true);
+        canvas.addEventListener('mouseup', () => { isDrawing = false; ctx.beginPath(); });
+        canvas.addEventListener('mousemove', draw);
+
+        function draw(e) {
+            if(!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            ctx.lineWidth = 10; ctx.lineCap = 'round';
+            ctx.strokeStyle = document.getElementById('brushColor').value;
+            ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+            ctx.stroke(); ctx.beginPath();
+            ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+        }
+
+        function clearCanvas() { ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,200,200); }
+
+        function saveAddon() {
+            const dataUrl = canvas.toDataURL();
+            let addons = JSON.parse(localStorage.getItem('racejs_addons') || '[]');
+            addons.push({ id: Date.now(), img: dataUrl, name: 'Addon #' + (addons.length + 1) });
+            localStorage.setItem('racejs_addons', JSON.stringify(addons));
+            alert('Add-on salvo com sucesso no LocalStorage!');
+            applyCustomDecal(dataUrl);
+            openScreen('menu-screen');
+        }
+
+        function openStore() {
+            openScreen('store-screen');
+            const grid = document.getElementById('storeGrid');
+            grid.innerHTML = '';
+            let addons = JSON.parse(localStorage.getItem('racejs_addons') || '[]');
+            if(addons.length === 0) grid.innerHTML = '<p>Nenhum Add-on criado ainda.</p>';
+            addons.forEach(item => {
+                grid.innerHTML += `
+                    <div class="store-item">
+                        <img src="${item.img}">
+                        <h4>${item.name}</h4>
+                        <button class="btn btn-sec" style="padding: 5px 10px; font-size:12px;" onclick="applyCustomDecal('${item.img}')">EQUIPAR</button>
+                    </div>`;
+            });
+        }
+
+        let customDecalTex = null;
+        function applyCustomDecal(dataUrl) {
+            const img = new Image();
+            img.src = dataUrl;
+            img.onload = () => {
+                customDecalTex = new THREE.CanvasTexture(img);
+                if(playerCar) updateCarDecal();
+            }
+        }
+
+        // --- THREE.JS CENA E ELEMENTOS ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0c14);
+        scene.fog = new THREE.FogExp2(0x0a0c14, 0.005);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        const sun = new THREE.DirectionalLight(0xfffaed, 1.8);
+        sun.position.set(40, 70, 20); sun.castShadow = true;
+        scene.add(sun); scene.add(new THREE.HemisphereLight(0xddeeff, 0x111122, 0.6));
+
+        // PISTA & AMBIENTE RICO (PRÉDIOS, CASAS, ESTÁDIO)
+        const TRACK_LENGTH = 1500;
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(22, TRACK_LENGTH), new THREE.MeshStandardMaterial({ color: 0x222225 }));
+        road.rotation.x = -Math.PI / 2; road.position.z = TRACK_LENGTH / 2 - 50;
+        scene.add(road);
+
+        const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, TRACK_LENGTH), new THREE.MeshStandardMaterial({ color: 0x15280d }));
+        grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.position.z = TRACK_LENGTH / 2 - 50;
+        scene.add(grass);
+
+        // CONSTRUÇÃO DE CENÁRIOS LATERAIS
+        function buildCity() {
+            const buildingMat = new THREE.MeshStandardMaterial({ color: 0x333344 });
+            const houseMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63 });
+            const stadiumMat = new THREE.MeshStandardMaterial({ color: 0x555555 });
+
+            for(let z = 0; z < TRACK_LENGTH; z += 60) {
+                // Prédios Altos
+                const bL = new THREE.Mesh(new THREE.BoxGeometry(15, 20 + Math.random()*30, 15), buildingMat);
+                bL.position.set(-28, bL.geometry.parameters.height/2, z);
+                scene.add(bL);
+
+                // Casas
+                const hR = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 10), houseMat);
+                hR.position.set(25, 4, z + 20);
+                scene.add(hR);
+
+                // Estádio/Arquibancada no meio do percurso
+                if(z > 600 && z < 900 && z % 100 === 0) {
+                    const stadium = new THREE.Mesh(new THREE.BoxGeometry(20, 15, 60), stadiumMat);
+                    stadium.position.set(35, 7.5, z);
+                    scene.add(stadium);
+                }
+            }
+        }
+        buildCity();
+
+        // MODELO DE CARRO
+        let carMaterial = new THREE.MeshPhysicalMaterial({ color: 0xb71c1c, metalness: 0.8, roughness: 0.1 });
+        let decalMesh = null;
+
+        function createCar() {
+            const car = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(1.8, 0.7, 4);
+            const body = new THREE.Mesh(bodyGeo, carMaterial);
+            body.position.y = 0.5; body.castShadow = true;
+            car.add(body);
+
+            // Teto
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 2), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+            cabin.position.set(0, 1, -0.2);
+            car.add(cabin);
+
+            // Slot para Add-on / Decalque
+            const decalGeo = new THREE.PlaneGeometry(1.2, 1.2);
+            const decalMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 });
+            decalMesh = new THREE.Mesh(decalGeo, decalMat);
+            decalMesh.rotation.x = -Math.PI / 2;
+            decalMesh.position.set(0, 0.86, 0);
+            car.add(decalMesh);
+
+            // Rodas
+            const wheels = [];
+            const tireGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.3, 16);
+            tireGeo.rotateZ(Math.PI / 2);
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+
+            [[-0.95,0.35,1.2],[0.95,0.35,1.2],[-0.95,0.35,-1.2],[0.95,0.35,-1.2]].forEach(pos => {
+                const w = new THREE.Mesh(tireGeo, tireMat);
+                w.position.set(...pos); car.add(w); wheels.push(w);
+            });
+
+            car.userData = { wheels };
+            return car;
+        }
+
+        function updateCarSkin() {
+            const colorHex = document.getElementById('carColorPicker').value;
+            carMaterial.color.set(colorHex);
+        }
+
+        function updateCarDecal() {
+            if(customDecalTex && decalMesh) {
+                decalMesh.material.map = customDecalTex;
+                decalMesh.material.needsUpdate = true;
+            }
+        }
+
+        // --- LÓGICA DO JOGO ---
+        let gameState = 'MENU';
+        let playerCar;
+        let speed = 0, steering = 0, lives = 3;
+        const keys = { w:false, s:false, a:false, d:false };
+
+        function startGame() {
+            openScreen('none');
+            document.getElementById('hud').classList.remove('hidden');
+            if(!playerCar) {
+                playerCar = createCar();
+                scene.add(playerCar);
+            }
+            playerCar.position.set(0, 0, 0);
+            gameState = 'PLAYING';
+        }
+
+        function togglePause() {
+            if(gameState === 'PLAYING') {
+                gameState = 'PAUSED'; openScreen('pause-screen');
+            } else if(gameState === 'PAUSED') {
+                gameState = 'PLAYING'; openScreen('none');
+            }
+        }
+
+        window.addEventListener('keydown', e => {
+            if(e.key === 'p' || e.key === 'P' || e.key === 'Escape') togglePause();
+            if(gameState !== 'PLAYING') return;
+            if(e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
+            if(e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+            if(e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+            if(e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+        });
+
+        window.addEventListener('keyup', e => {
+            if(e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
+            if(e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+            if(e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+            if(e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if(gameState === 'PLAYING') {
+                if(keys.w) speed = Math.min(speed + 0.01, 1.0);
+                else if(keys.s) speed = Math.max(speed - 0.02, -0.2);
+                else speed *= 0.98;
+
+                if(keys.a) steering = Math.min(steering + 0.03, 0.3);
+                else if(keys.d) steering = Math.max(steering - 0.03, -0.3);
+                else steering *= 0.8;
+
+                playerCar.position.z += speed;
+                playerCar.position.x -= steering * speed;
+                playerCar.rotation.y = -steering * 0.2;
+
+                playerCar.userData.wheels.forEach(w => w.rotation.x += speed * 0.5);
+
+                camera.position.set(playerCar.position.x, playerCar.position.y + 3, playerCar.position.z - 7);
+                camera.lookAt(playerCar.position.x, playerCar.position.y + 1, playerCar.position.z + 5);
+
+                document.getElementById('hud-speed').textContent = Math.round(speed * 200);
+            }
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
